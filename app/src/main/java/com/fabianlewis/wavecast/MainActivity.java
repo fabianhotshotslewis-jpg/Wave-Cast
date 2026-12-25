@@ -78,6 +78,8 @@ public class MainActivity extends Activity implements ConnectChecker {
     private SurfaceView sv;
     private FrameLayout stageBox;
     private SurfaceFilterRender overlayFilter;
+    private final VirtualSetFilter setFilter = new VirtualSetFilter();
+    private PersonFinder finder;
     private BitrateAdapter adapter;
     private boolean prepared = false, wantLive = false, muted = false, torch = false;
     private long liveSince = 0;
@@ -161,7 +163,10 @@ public class MainActivity extends Activity implements ConnectChecker {
         // the graphics layer, mixed over the camera for preview and viewers alike
         overlayFilter = new SurfaceFilterRender(st -> ov.setSurface(overlayFilter.getSurface()));
         overlayFilter.setScale(100f, 100f);
+        if (finder == null) { finder = new PersonFinder(setFilter); setFilter.setFrames(finder); }
+        setFilter.softness = store.num("setSoft", 50) / 100f;
         stream.getGlInterface().clearFilters();
+        stream.getGlInterface().addFilter(setFilter);       // virtual set first: graphics go on top of it
         stream.getGlInterface().addFilter(overlayFilter);
         if (store.str("camera", "back").equals("front")) { try { ((Camera2Source) stream.getVideoSource()).switchCamera(); } catch (Exception ignored) { } }
     }
@@ -170,6 +175,7 @@ public class MainActivity extends Activity implements ConnectChecker {
     protected void onDestroy() {
         super.onDestroy();
         ov.stop();
+        if (finder != null) finder.close();
         if (stream != null) {
             if (stream.isRecording()) finishRecording();
             if (stream.isStreaming()) stream.stopStream();
@@ -341,7 +347,72 @@ public class MainActivity extends Activity implements ConnectChecker {
         ov.tickerLabel = store.str("tickerLabel", "NEWS");
         ov.tickerSpeed = store.num("tickerSpeed", 10) / 10f;
         String lu = store.str("logo", "");
-        if (!lu.isEmpty()) new Thread(() -> { Bitmap bm = loadBitmap(Uri.parse(lu), 800); if (bm != null) ov.logo = bm; }).start();
+        if (!lu.isEmpty()) new Thread(() -> { Bitmap bm = loadBitmap(Uri.parse(lu), 800); if (bm != null) ov.logo = bm; ui.post(this::redrawSet); }).start();
+        else ui.post(this::redrawSet);
+        setThumbs.clear();
+    }
+
+    // ---------- virtual sets ----------
+    private final java.util.HashMap<String, Bitmap> setThumbs = new java.util.HashMap<>();
+
+    /** Draw the chosen set (with the current name, colour and logo) and hand it to the picture. */
+    private void redrawSet() {
+        String id = store.str("set", "");
+        if (id.isEmpty()) { setFilter.setOn(false); return; }
+        final String station = ov.station; final int accent = ACCENT; final Bitmap logo = ov.logo;
+        new Thread(() -> {
+            Bitmap b = SetArt.draw(id, station, accent, logo, 1280, 720);
+            setFilter.setBackground(b);
+            setFilter.setOn(true);
+        }).start();
+    }
+
+    private void tabSets() {
+        add(heading("Virtual set — no green screen needed"));
+        add(text("Puts you in a studio: the app finds you in the picture and replaces what's behind you. Best with good light on your face, a background that isn't busy, and 1–3 metres from the phone.", 12, MUTED, false));
+        String cur = store.str("set", "");
+        add(item((cur.isEmpty() ? "✓  " : "") + "Off — real background", null, cur.isEmpty(), v -> { store.put("set", ""); setFilter.setOn(false); showTab("sets"); }, null), 8);
+        LinearLayout grid = null;
+        for (int i = 0; i < SetArt.SETS.length; i++) {
+            String[] s = SetArt.SETS[i];
+            if (i % 2 == 0) { grid = new LinearLayout(this); grid.setOrientation(LinearLayout.HORIZONTAL); add(grid, 8); }
+            LinearLayout cell = new LinearLayout(this);
+            cell.setOrientation(LinearLayout.VERTICAL);
+            boolean on = s[0].equals(cur);
+            GradientDrawable bg = round(on ? Overlay.blend(ACCENT, CARD, 0.35f) : CARD, dp(10));
+            if (on) bg.setStroke(dp(2), ACCENT);
+            cell.setBackground(bg);
+            cell.setPadding(dp(6), dp(6), dp(6), dp(8));
+            ImageView iv = new ImageView(this);
+            iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            iv.setClipToOutline(true);
+            iv.setBackground(round(0xFF000000, dp(8)));
+            Bitmap th = setThumbs.get(s[0]);
+            if (th != null) iv.setImageBitmap(th);
+            else {
+                final String station = ov.station; final int accent = ACCENT; final Bitmap logo = ov.logo;
+                new Thread(() -> { Bitmap t = SetArt.draw(s[0], station, accent, logo, 320, 180); setThumbs.put(s[0], t); ui.post(() -> iv.setImageBitmap(t)); }).start();
+            }
+            cell.addView(iv, new LinearLayout.LayoutParams(-1, dp(92)));
+            TextView name = text((on ? "✓  " : "") + s[1], 13, TEXT, true);
+            name.setPadding(dp(4), dp(6), 0, 0);
+            cell.addView(name);
+            cell.setOnClickListener(v -> { store.put("set", on ? "" : s[0]); if (on) setFilter.setOn(false); else redrawSet(); showTab("sets"); });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1);
+            lp.rightMargin = dp(8);
+            grid.addView(cell, lp);
+        }
+        add(heading("Edges"));
+        SeekBar soft = new SeekBar(this);
+        soft.setMax(100);
+        soft.setProgress(store.num("setSoft", 50));
+        soft.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar sb, int p, boolean u) { store.put("setSoft", p); setFilter.softness = p / 100f; }
+            @Override public void onStartTrackingTouch(SeekBar sb) { }
+            @Override public void onStopTrackingTouch(SeekBar sb) { }
+        });
+        add(soft);
+        add(text("Left: sharper outline · Right: softer, blends hair and edges more", 12, MUTED, false));
     }
 
     private Bitmap loadBitmap(Uri u, int max) {
@@ -574,6 +645,7 @@ public class MainActivity extends Activity implements ConnectChecker {
         try {
             Camera2Source c = (Camera2Source) stream.getVideoSource();
             c.switchCamera();
+            if (finder != null) finder.recheck();
             store.put("camera", store.str("camera", "back").equals("back") ? "front" : "back");
         } catch (Exception e) { toast("Couldn't switch camera"); }
     }
@@ -594,7 +666,7 @@ public class MainActivity extends Activity implements ConnectChecker {
         tab = t;
         if (panel.getVisibility() != View.VISIBLE) setPanel(true);
         tabs.removeAllViews();
-        String[][] all = {{"graphics", "Graphics"}, {"ticker", "Ticker"}, {"bible", "Bible"}, {"lyrics", "Lyrics"}, {"slides", "Pictures"}, {"scenes", "Scenes"}, {"setup", "Setup"}};
+        String[][] all = {{"graphics", "Graphics"}, {"sets", "Sets"}, {"ticker", "Ticker"}, {"bible", "Bible"}, {"lyrics", "Lyrics"}, {"slides", "Pictures"}, {"scenes", "Scenes"}, {"setup", "Setup"}};
         for (String[] a : all) {
             boolean on = a[0].equals(t);
             TextView c = button(a[1], on ? ACCENT : CARD, on && Color.luminance(ACCENT) > 0.6f ? 0xFF111111 : TEXT, v -> showTab(a[0]));
@@ -606,6 +678,7 @@ public class MainActivity extends Activity implements ConnectChecker {
         body.removeAllViews();
         switch (t) {
             case "graphics": tabGraphics(); break;
+            case "sets": tabSets(); break;
             case "ticker": tabTicker(); break;
             case "bible": tabBible(); break;
             case "lyrics": tabLyrics(); break;
