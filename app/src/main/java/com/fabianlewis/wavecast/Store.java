@@ -13,11 +13,11 @@ public class Store {
     public Store(Context c) { sp = c.getSharedPreferences("wavecast", 0); }
 
     public String str(String k, String d) { return sp.getString(k, d); }
-    public void str(String k, String v) { sp.edit().putString(k, v).apply(); }
+    public void put(String k, String v) { sp.edit().putString(k, v).apply(); }
     public int num(String k, int d) { return sp.getInt(k, d); }
-    public void num(String k, int v) { sp.edit().putInt(k, v).apply(); }
+    public void put(String k, int v) { sp.edit().putInt(k, v).apply(); }
     public boolean flag(String k, boolean d) { return sp.getBoolean(k, d); }
-    public void flag(String k, boolean v) { sp.edit().putBoolean(k, v).apply(); }
+    public void put(String k, boolean v) { sp.edit().putBoolean(k, v).apply(); }
 
     public JSONArray list(String k) {
         try { return new JSONArray(sp.getString(k, "[]")); } catch (Exception e) { return new JSONArray(); }

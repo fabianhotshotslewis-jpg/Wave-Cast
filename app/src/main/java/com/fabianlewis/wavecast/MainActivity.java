@@ -574,7 +574,7 @@ public class MainActivity extends Activity implements ConnectChecker {
         try {
             Camera2Source c = (Camera2Source) stream.getVideoSource();
             c.switchCamera();
-            store.str("camera", store.str("camera", "back").equals("back") ? "front" : "back");
+            store.put("camera", store.str("camera", "back").equals("back") ? "front" : "back");
         } catch (Exception e) { toast("Couldn't switch camera"); }
     }
 
@@ -646,7 +646,7 @@ public class MainActivity extends Activity implements ConnectChecker {
     private TextView toggle(String label, String key, boolean def) {
         boolean on = store.flag(key, def);
         return button((on ? "✓  " : "") + label, on ? Overlay.blend(ACCENT, CARD, 0.45f) : CARD, TEXT, v -> {
-            store.flag(key, !store.flag(key, def)); applyBranding(); showTab(tab); });
+            store.put(key, !store.flag(key, def)); applyBranding(); showTab(tab); });
     }
 
     private void confirmDelete(String what, Runnable go) {
@@ -664,7 +664,7 @@ public class MainActivity extends Activity implements ConnectChecker {
             String m = msg.getText().toString().trim();
             if (m.isEmpty()) return;
             JSONArray a = store.list("ticker"); a.put(m); store.list("ticker", a);
-            store.str("tickerLabel", label.getText().toString().trim());
+            store.put("tickerLabel", label.getText().toString().trim());
             if (ov.tickerOn) startTicker();
             showTab("ticker");
         })));
@@ -678,13 +678,13 @@ public class MainActivity extends Activity implements ConnectChecker {
         speed.setMax(30);
         speed.setProgress(store.num("tickerSpeed", 10));
         speed.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            @Override public void onProgressChanged(SeekBar s, int p, boolean u) { int v = Math.max(3, p); store.num("tickerSpeed", v); ov.tickerSpeed = v / 10f; }
+            @Override public void onProgressChanged(SeekBar s, int p, boolean u) { int v = Math.max(3, p); store.put("tickerSpeed", v); ov.tickerSpeed = v / 10f; }
             @Override public void onStartTrackingTouch(SeekBar s) { }
             @Override public void onStopTrackingTouch(SeekBar s) { }
         });
         add(speed);
         add(row(button(ov.tickerOn ? "Update on air" : "Show on air", ACCENT, Color.luminance(ACCENT) > 0.6f ? 0xFF111111 : TEXT, v -> {
-                    store.str("tickerLabel", label.getText().toString().trim()); startTicker(); showTab("ticker"); }),
+                    store.put("tickerLabel", label.getText().toString().trim()); startTicker(); showTab("ticker"); }),
                 button("Hide", CARD, TEXT, v -> { ov.tickerOn = false; showTab("ticker"); })));
     }
 
@@ -871,7 +871,7 @@ public class MainActivity extends Activity implements ConnectChecker {
             store.list("slides", a);
             showTab("slides");
         } else if (code == PICK_LOGO && !got.isEmpty()) {
-            store.str("logo", got.get(0).toString());
+            store.put("logo", got.get(0).toString());
             applyBranding();
             showTab("setup");
         }
@@ -895,7 +895,7 @@ public class MainActivity extends Activity implements ConnectChecker {
         add(row(button("Show", ACCENT, Color.luminance(ACCENT) > 0.6f ? 0xFF111111 : TEXT, v -> {
                     String tt = t.getText().toString().trim();
                     if (tt.isEmpty()) return;
-                    store.str("sceneT", tt); store.str("sceneS", s2.getText().toString().trim());
+                    store.put("sceneT", tt); store.put("sceneS", s2.getText().toString().trim());
                     showScene(tt, s2.getText().toString().trim()); }),
                 button("Back to camera", CARD, TEXT, v -> hideScene())));
     }
@@ -914,7 +914,7 @@ public class MainActivity extends Activity implements ConnectChecker {
             final int idx = i;
             String type = d.optString("type");
             String sub = type.equals("youtube") ? "YouTube Live" : type.equals("facebook") ? "Facebook Live" : d.optString("url");
-            add(item((i == sel ? "✓  " : "") + d.optString("name"), sub, i == sel, v -> { store.num("dest", idx); showTab("setup"); },
+            add(item((i == sel ? "✓  " : "") + d.optString("name"), sub, i == sel, v -> { store.put("dest", idx); showTab("setup"); },
                     v -> { editDest(idx); return true; }), 6);
         }
         add(button("+  Add destination", CARD, TEXT, v -> editDest(-1)));
@@ -928,9 +928,9 @@ public class MainActivity extends Activity implements ConnectChecker {
 
         add(heading("Station"));
         EditText st = input("Station name", store.str("station", "Island Wave"), false);
-        add(row(st, button("Save", CARD, TEXT, v -> { store.str("station", st.getText().toString().trim()); applyBranding(); toast("Saved"); })));
+        add(row(st, button("Save", CARD, TEXT, v -> { store.put("station", st.getText().toString().trim()); applyBranding(); toast("Saved"); })));
         add(row(button(store.str("logo", "").isEmpty() ? "+  Choose logo" : "Change logo", CARD, TEXT, v -> pick(PICK_LOGO, false)),
-                button("Remove logo", CARD, TEXT, v -> { store.str("logo", ""); ov.logo = null; showTab("setup"); })));
+                button("Remove logo", CARD, TEXT, v -> { store.put("logo", ""); ov.logo = null; showTab("setup"); })));
         add(heading("Colour of the graphics"));
         LinearLayout cs = new LinearLayout(this);
         cs.setOrientation(LinearLayout.HORIZONTAL);
@@ -939,7 +939,7 @@ public class MainActivity extends Activity implements ConnectChecker {
             GradientDrawable g = round(c, dp(20));
             if (c == ACCENT) g.setStroke(dp(3), TEXT);
             dot.setBackground(g);
-            dot.setOnClickListener(v -> { ACCENT = c; store.num("accent", c); applyBranding(); showTab("setup"); });
+            dot.setOnClickListener(v -> { ACCENT = c; store.put("accent", c); applyBranding(); showTab("setup"); });
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(36), dp(36));
             lp.rightMargin = dp(8);
             cs.addView(dot, lp);
@@ -953,7 +953,7 @@ public class MainActivity extends Activity implements ConnectChecker {
     private TextView qBtn(int q, int cur, boolean busy) {
         return button((q == cur ? "✓  " : "") + q + "p", q == cur ? Overlay.blend(ACCENT, CARD, 0.45f) : CARD, TEXT, v -> {
             if (busy) { toast("Stop the broadcast and recording first"); return; }
-            store.num("quality", q);
+            store.put("quality", q);
             if (stream != null) {
                 boolean on = stream.isOnPreview();
                 if (on) stream.stopPreview();
@@ -1012,11 +1012,11 @@ public class MainActivity extends Activity implements ConnectChecker {
                     if (!type[0].equals("custom") && key.getText().toString().trim().isEmpty()) { toast("Enter the stream key"); return; }
                     JSONArray a = store.list("dests");
                     JSONObject o = Store.obj("type", type[0], "name", n, "url", url.getText().toString().trim(), "key", key.getText().toString().trim());
-                    if (idx >= 0) { try { a.put(idx, o); } catch (Exception ignored) { } } else { a.put(o); store.num("dest", a.length() - 1); }
+                    if (idx >= 0) { try { a.put(idx, o); } catch (Exception ignored) { } } else { a.put(o); store.put("dest", a.length() - 1); }
                     store.list("dests", a);
                     showTab("setup");
                 }).setNegativeButton("Cancel", null);
-        if (idx >= 0) bd.setNeutralButton("Delete", (x, w) -> confirmDelete("this destination", () -> { store.list("dests", Store.remove(store.list("dests"), idx)); store.num("dest", 0); showTab("setup"); }));
+        if (idx >= 0) bd.setNeutralButton("Delete", (x, w) -> confirmDelete("this destination", () -> { store.list("dests", Store.remove(store.list("dests"), idx)); store.put("dest", 0); showTab("setup"); }));
         bd.show();
     }
 }
