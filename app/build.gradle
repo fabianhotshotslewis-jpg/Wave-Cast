@@ -1,0 +1,44 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.fabianlewis.wavecast'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId 'com.fabianlewis.wavecast'
+        minSdk 24
+        targetSdk 36
+        versionCode Integer.parseInt(System.getenv('BUILD_NUMBER') ?: '1')
+        versionName "1." + (System.getenv('BUILD_NUMBER') ?: '1')
+    }
+
+    signingConfigs {
+        wavecast {
+            storeFile file('wavecast.jks')
+            storePassword 'c82c9d32fc0d0f6a05540dbe'
+            keyAlias 'wavecast'
+            keyPassword 'c82c9d32fc0d0f6a05540dbe'
+        }
+    }
+    buildTypes {
+        debug { signingConfig signingConfigs.wavecast }
+        release {
+            signingConfig signingConfigs.wavecast
+            minifyEnabled false
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    buildFeatures { buildConfig true }
+    androidResources { noCompress 'txt' }
+    packaging { resources { excludes += ['META-INF/*.kotlin_module', 'META-INF/versions/9/OSGI-INF/MANIFEST.MF'] } }
+}
+
+dependencies {
+    implementation 'com.github.pedroSG94.RootEncoder:library:2.8.2'
+    implementation 'androidx.core:core:1.17.0'
+}

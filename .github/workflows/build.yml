@@ -1,0 +1,36 @@
+name: Build WAVECAST
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Build the app
+        env:
+          BUILD_NUMBER: ${{ github.run_number }}
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleRelease
+          mkdir -p out
+          cp app/build/outputs/apk/release/app-release.apk out/Wavecast-Android.apk
+          echo "{\"build\":${{ github.run_number }}}" > out/version.json
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: WAVECAST build ${{ github.run_number }}
+          body: "Install Wavecast-Android.apk on your Android phone. Installed copies update themselves."
+          files: |
+            out/Wavecast-Android.apk
+            out/version.json
