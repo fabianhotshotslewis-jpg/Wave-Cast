@@ -25,7 +25,7 @@ import java.net.URL;
 
 /** Checks GitHub for a newer WAVECAST and installs it through Android's installer. */
 public class Updater {
-    static final String REPO = "fabianhotshotslewis-jpg/Wavecast";
+    static final String REPO = "fabianhotshotslewis-jpg/Wave-Cast";
     static final String APK = "Wavecast-Android.apk";
 
     public static void check(Activity a, boolean manual) {
